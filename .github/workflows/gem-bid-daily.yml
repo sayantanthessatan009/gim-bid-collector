@@ -18,7 +18,7 @@ permissions:
 
 jobs:
   collect-export-email:
-    runs-on: ubuntu-latest
+    runs-on: self-hosted
     timeout-minutes: 20
 
     steps:
@@ -35,7 +35,7 @@ jobs:
         run: npm ci || npm install
 
       - name: Install Playwright Chromium
-        run: npx playwright install --with-deps chromium
+        run: npx playwright install chromium
 
       - name: Collect bids from GeM
         # Runs the same collector the CLI uses locally.
@@ -43,8 +43,6 @@ jobs:
         run: |
           npm run collect -- --query motor --query bearing --query switchgear --query cable --query transformer --limit 150
         env:
-          # GeM often blocks headless datacenter IPs; NODE_TLS_REJECT_UNAUTHORIZED=0
-          # is NOT needed for our collector, but we keep CI proxy off by default.
           CI: 'true'
 
       - name: Export to CSV
