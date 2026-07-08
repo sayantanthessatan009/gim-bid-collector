@@ -35,7 +35,7 @@ jobs:
         run: |
           npm ci
           if ($LASTEXITCODE -ne 0) { npm install }
-        shell: pwsh
+        shell: powershell
 
       - name: Install Playwright Chromium
         run: npx playwright install chromium
