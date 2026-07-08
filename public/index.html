@@ -1,0 +1,147 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>PSMC GeM Bid Collector</title>
+  <style>
+    :root { color-scheme: light; --ink:#1c1f24; --muted:#667085; --line:#d9dee7; --bg:#f6f7f9; --panel:#fff; --accent:#2457c5; --warn:#a55b00; }
+    * { box-sizing: border-box; }
+    body { margin:0; font-family: Arial, sans-serif; background:var(--bg); color:var(--ink); }
+    header { padding:22px 28px; background:#fff; border-bottom:1px solid var(--line); display:flex; justify-content:space-between; gap:20px; align-items:center; }
+    h1 { margin:0; font-size:24px; }
+    main { padding:22px 28px; display:grid; gap:18px; }
+    section { background:var(--panel); border:1px solid var(--line); border-radius:8px; padding:16px; }
+    label { display:block; font-size:13px; color:var(--muted); margin-bottom:6px; }
+    textarea, input { width:100%; border:1px solid var(--line); border-radius:6px; padding:10px; font:inherit; background:#fff; }
+    textarea { min-height:92px; resize:vertical; }
+    button, .button { border:1px solid var(--accent); background:var(--accent); color:#fff; border-radius:6px; padding:10px 14px; font-weight:700; cursor:pointer; text-decoration:none; display:inline-flex; align-items:center; justify-content:center; }
+    button.secondary, .button.secondary { background:#fff; color:var(--accent); }
+    .controls { display:grid; grid-template-columns: 1fr 130px auto auto; gap:12px; align-items:end; }
+    .status { color:var(--muted); font-size:13px; }
+    table { width:100%; border-collapse:collapse; font-size:13px; }
+    th, td { border-bottom:1px solid var(--line); padding:9px 8px; text-align:left; vertical-align:top; }
+    th { color:var(--muted); font-weight:700; background:#fafbfc; }
+    .mono { font-family: Consolas, monospace; white-space:nowrap; }
+    .warn { color:var(--warn); font-weight:700; }
+    @media (max-width: 900px) { .controls { grid-template-columns: 1fr; } header { align-items:flex-start; flex-direction:column; } }
+  </style>
+</head>
+<body>
+  <header>
+    <div>
+      <h1>PSMC GeM Bid Collector</h1>
+      <div class="status">Server-side retrieval, dedupe, file fallback, CSV export for the tracker.</div>
+    </div>
+    <a class="button secondary" href="/api/export.csv">Export Tracker CSV</a>
+  </header>
+
+  <main>
+    <section>
+      <div class="controls">
+        <div>
+          <label for="queries">Keywords, one per line</label>
+          <textarea id="queries" placeholder="motor&#10;bearing&#10;gearbox"></textarea>
+        </div>
+        <div>
+          <label for="limit">Limit</label>
+          <input id="limit" type="number" value="100" min="1" max="300">
+        </div>
+        <button id="collectBtn">Collect From GeM</button>
+        <button id="refreshBtn" class="secondary">Refresh</button>
+      </div>
+      <p id="status" class="status">Idle</p>
+    </section>
+
+    <section>
+      <label for="fileInput">Import GeM CSV/XLSX export if live retrieval is blocked</label>
+      <input id="fileInput" type="file" accept=".csv,.xlsx,.xls">
+    </section>
+
+    <section>
+      <table>
+        <thead>
+          <tr>
+            <th>Bid Number</th>
+            <th>Organisation</th>
+            <th>Item</th>
+            <th>Qty</th>
+            <th>Bid End</th>
+            <th>Brand</th>
+            <th>Source</th>
+          </tr>
+        </thead>
+        <tbody id="rows"></tbody>
+      </table>
+    </section>
+  </main>
+
+  <script>
+    const rows = document.getElementById('rows');
+    const statusEl = document.getElementById('status');
+
+    document.getElementById('collectBtn').addEventListener('click', collect);
+    document.getElementById('refreshBtn').addEventListener('click', load);
+    document.getElementById('fileInput').addEventListener('change', importFile);
+
+    async function collect() {
+      const queries = document.getElementById('queries').value.split(/\n|,/).map(s => s.trim()).filter(Boolean);
+      const limit = Number(document.getElementById('limit').value || 100);
+      statusEl.textContent = 'Collecting from GeM. This can take a minute.';
+      const res = await fetch('/api/collect', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ queries, limit })
+      });
+      const body = await res.json();
+      if (!res.ok) {
+        statusEl.textContent = body.error || 'Collection failed.';
+        return;
+      }
+      statusEl.textContent = `Found ${body.candidates.length} candidate(s). ${body.errors?.join(' ') || ''}`;
+      render(body.records || []);
+    }
+
+    async function importFile(event) {
+      const file = event.target.files[0];
+      if (!file) return;
+      const isCsv = file.name.toLowerCase().endsWith('.csv');
+      statusEl.textContent = `Importing ${file.name}`;
+      const res = await fetch('/api/import', {
+        method: 'POST',
+        headers: { 'content-type': isCsv ? 'text/csv' : 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' },
+        body: await file.arrayBuffer()
+      });
+      const body = await res.json();
+      statusEl.textContent = `Imported ${body.imported || 0} candidate(s).`;
+      render(body.records || []);
+    }
+
+    async function load() {
+      const records = await fetch('/api/candidates').then(r => r.json());
+      statusEl.textContent = `${records.length} candidate(s) stored.`;
+      render(records);
+    }
+
+    function render(records) {
+      rows.innerHTML = records.map(r => `
+        <tr>
+          <td class="mono">${esc(r.bidNumber)}</td>
+          <td>${esc(r.organisation)}</td>
+          <td>${esc(r.item)}</td>
+          <td class="mono">${esc(r.quantity)}</td>
+          <td class="mono">${esc(r.bidEnd)}</td>
+          <td class="${r.brandLock ? 'warn' : ''}">${esc(r.brandLock)}</td>
+          <td>${esc(r.sourceType || r.sourceUrl)}</td>
+        </tr>
+      `).join('');
+    }
+
+    function esc(value) {
+      return String(value || '').replace(/[&<>"']/g, ch => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' }[ch]));
+    }
+
+    load();
+  </script>
+</body>
+</html>

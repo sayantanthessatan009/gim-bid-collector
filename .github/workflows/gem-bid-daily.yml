@@ -1,0 +1,69 @@
+name: PSMC GeM Daily Bid Report
+
+# Runs at 02:30 UTC == 08:00 IST, every day. Cron is in UTC; IST is UTC+05:30.
+on:
+  schedule:
+    - cron: '30 2 * * *'
+  workflow_dispatch:           # allow manual run from the Actions tab
+  push:
+    branches: [main]
+    paths:
+      - 'src/**'
+      - 'scripts/**'
+      - '.github/workflows/**'
+      - 'package.json'
+
+permissions:
+  contents: read
+
+jobs:
+  collect-export-email:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: 'npm'
+
+      - name: Install dependencies
+        run: npm ci || npm install
+
+      - name: Install Playwright Chromium
+        run: npx playwright install --with-deps chromium
+
+      - name: Collect bids from GeM
+        # Runs the same collector the CLI uses locally.
+        # `--limit 150` caps each run; duplicates are merged by bid number in the store.
+        run: |
+          npm run collect -- --query motor --query bearing --query switchgear --query cable --query transformer --limit 150
+        env:
+          # GeM often blocks headless datacenter IPs; NODE_TLS_REJECT_UNAUTHORIZED=0
+          # is NOT needed for our collector, but we keep CI proxy off by default.
+          CI: 'true'
+
+      - name: Export to CSV
+        run: npm run export -- --out gem-candidates.csv
+
+      - name: Send email with CSV attached
+        # Uses nodemailer + Gmail SMTP. The 16-char app password is stored as a repo secret.
+        run: npm run send-report
+        env:
+          GMAIL_USER: 'sayantanacharya7776969@gmail.com'
+          GMAIL_APP_PASSWORD: ${{ secrets.GMAIL_APP_PASSWORD }}
+
+      - name: Upload CSV artifact
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: psmc-gem-candidates-${{ github.run_id }}
+          path: |
+            gem-candidates.csv
+            data/gem-collector-runs.json
+          if-no-files-found: warn
+          retention-days: 30

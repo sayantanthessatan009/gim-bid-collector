@@ -1,0 +1,8 @@
+node_modules/
+data/gem-candidates.json
+data/gem-collector-runs.json
+gem-candidates.csv
+.env
+.DS_Store
+playwright-report/
+test-results/

@@ -1,0 +1,9 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(npm install *)",
+      "Bash(node -e \"import\\('nodemailer'\\).then\\(m => console.log\\('nodemailer OK, default export keys:', Object.keys\\(m.default\\).join\\(','\\)\\)\\)\")",
+      "Bash(node --input-type=module -e ' *)"
+    ]
+  }
+}

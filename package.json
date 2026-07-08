@@ -1,0 +1,19 @@
+{
+  "name": "psmc-gem-bid-collector",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "start": "node src/server.js",
+    "collect": "node src/cli.js collect",
+    "export": "node src/cli.js export",
+    "send-report": "node scripts/sendReport.js"
+  },
+  "dependencies": {
+    "csv-parse": "^5.5.6",
+    "express": "^4.19.2",
+    "nodemailer": "^6.9.13",
+    "playwright": "^1.45.3",
+    "xlsx": "^0.18.5"
+  }
+}
