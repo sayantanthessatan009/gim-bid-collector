@@ -1,0 +1,66 @@
+version: 2.1
+
+jobs:
+  collect-export-email:
+    machine: true
+    resource_class: sayantanthessatan009/psmcwindows-runner
+    shell: powershell.exe -Command
+    steps:
+      - checkout
+
+      - run:
+          name: Setup Node.js check
+          command: node -v
+
+      - run:
+          name: Install dependencies
+          command: |
+            npm ci
+            if ($LASTEXITCODE -ne 0) { npm install }
+
+      - run:
+          name: Install Playwright Chromium
+          command: npx playwright install chromium
+
+      - run:
+          name: Collect bids from GeM
+          command: npm run collect -- --query motor --query bearing --query switchgear --query cable --query transformer --limit 150
+          environment:
+            CI: "true"
+
+      - run:
+          name: Export to CSV
+          command: npm run export -- --out gem-candidates.csv
+
+      - run:
+          name: Send email with CSV attached
+          command: npm run send-report
+          environment:
+            GMAIL_USER: "sayantanacharya7776969@gmail.com"
+            # GMAIL_APP_PASSWORD is pulled from CircleCI Project Environment Variables — not set here.
+
+      - store_artifacts:
+          path: gem-candidates.csv
+          destination: psmc-gem-candidates
+
+      - store_artifacts:
+          path: data/gem-collector-runs.json
+          destination: psmc-gem-candidates
+
+workflows:
+  version: 2
+  daily-collect-export-email:
+    jobs:
+      - collect-export-email
+
+  scheduled-run:
+    triggers:
+      - schedule:
+          # 02:30 UTC == 08:00 IST daily
+          cron: "30 2 * * *"
+          filters:
+            branches:
+              only:
+                - main
+    jobs:
+      - collect-export-email
