@@ -4,6 +4,7 @@ jobs:
   collect-export-email:
     machine: true
     resource_class: sayantanthessatan009/psmcwindows_runner
+    shell: powershell.exe -ExecutionPolicy Bypass
     steps:
       - checkout
       - run:
