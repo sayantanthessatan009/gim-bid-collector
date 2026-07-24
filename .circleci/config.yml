@@ -4,31 +4,36 @@ jobs:
   collect-export-email:
     machine: true
     resource_class: sayantanthessatan009/psmcwindows_runner
-    shell: powershell.exe -ExecutionPolicy Bypass
     steps:
       - checkout
       - run:
           name: Setup Node.js check
           command: node -v
+          shell: powershell.exe
       - run:
           name: Install dependencies
           command: |
             npm ci
             if ($LASTEXITCODE -ne 0) { npm install }
+          shell: powershell.exe
       - run:
           name: Install Playwright Chromium
           command: npx playwright install chromium
+          shell: powershell.exe
       - run:
           name: Collect bids from GeM
           command: npm run collect -- --query motor --query bearing --query switchgear --query cable --query transformer --limit 150
+          shell: powershell.exe
           environment:
             CI: "true"
       - run:
           name: Export to CSV
           command: npm run export -- --out gem-candidates.csv
+          shell: powershell.exe
       - run:
           name: Send email with CSV attached
           command: npm run send-report
+          shell: powershell.exe
           environment:
             GMAIL_USER: "sayantanacharya7776969@gmail.com"
       - store_artifacts:
