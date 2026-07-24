@@ -3,7 +3,7 @@ version: 2.1
 jobs:
   collect-export-email:
     machine: true
-    resource_class: sayantanthessatan009/psmcwindows-runner
+    resource_class: sayantanthessatan009/psmcwindows_runner
     shell: powershell.exe -Command
     steps:
       - checkout
